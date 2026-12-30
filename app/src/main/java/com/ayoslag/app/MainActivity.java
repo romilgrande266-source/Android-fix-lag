@@ -55,8 +55,7 @@ public class MainActivity extends Activity {
         button(root, "Linisin ang storage", v -> openStorage());
         button(root, "Battery Saver (patayin kung naka-on)",
                 v -> open(new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)));
-        button(root, "⚡ Boost: bilisan ang animation (0.5x)", v -> setAnimationScale(0.5f));
-        button(root, "Ibalik ang animation sa normal (1x)", v -> setAnimationScale(1f));
+        button(root, "⚡ Boost: alisin ang animation", v -> showAnimationHelp());
         button(root, "I-update ang Android System WebView",
                 v -> openStore("com.google.android.webview"));
 
@@ -107,6 +106,9 @@ public class MainActivity extends Activity {
         if (problems.isEmpty()) {
             out.append("✓ Walang nakitang problema sa storage, RAM at init.");
         }
+        float animation = Settings.Global.getFloat(getContentResolver(),
+                Settings.Global.TRANSITION_ANIMATION_SCALE, 1f);
+        out.append(animation == 0 ? "\n✓ Naka-off na ang animation." : "\nAnimation: naka-on");
         status.setText(out.toString());
     }
 
@@ -141,33 +143,18 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Changes how long system animations take. Needs a one-time grant through adb. */
-    private void setAnimationScale(float scale) {
-        try {
-            String[] keys = {
-                    Settings.Global.WINDOW_ANIMATION_SCALE,
-                    Settings.Global.TRANSITION_ANIMATION_SCALE,
-                    Settings.Global.ANIMATOR_DURATION_SCALE
-            };
-            for (String key : keys) {
-                Settings.Global.putFloat(getContentResolver(), key, scale);
-            }
-            Toast.makeText(this, "Animation: " + scale + "x", Toast.LENGTH_SHORT).show();
-        } catch (SecurityException e) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Kailangan ng permiso (isang beses)")
-                    .setMessage("1. I-on ang USB debugging sa Developer options\n"
-                            + "2. Ikabit ang phone sa PC na may adb\n"
-                            + "3. I-run sa PC:\n\n"
-                            + "adb shell pm grant com.ayoslag.app "
-                            + "android.permission.WRITE_SECURE_SETTINGS\n\n"
-                            + "Walang PC? Sa Developer options, gawing 0.5x nang manual "
-                            + "ang tatlong animation scale.")
-                    .setPositiveButton("Developer options", (d, w) -> open(
-                            new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)))
-                    .setNegativeButton("Isara", null)
-                    .show();
-        }
+    /** Normal apps cannot change this setting, so guide the user to the Accessibility switch. */
+    private void showAnimationHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("Alisin ang animation")
+                .setMessage("Sa Accessibility, hanapin at i-on ang \"Remove animations\".\n\n"
+                        + "Sa ilang Samsung: Accessibility > Visibility enhancements.\n\n"
+                        + "Kung wala ito, i-search ang \"animation\" sa Settings. "
+                        + "I-off ulit kung gusto mong ibalik.")
+                .setPositiveButton("Buksan ang Accessibility", (d, w) -> open(
+                        new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton("Isara", null)
+                .show();
     }
 
     private void loadApps() {
