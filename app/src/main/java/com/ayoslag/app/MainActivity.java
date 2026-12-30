@@ -1,21 +1,16 @@
 package com.ayoslag.app;
 
+import android.Manifest;
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
-import android.os.StatFs;
-import android.os.SystemClock;
 import android.os.storage.StorageManager;
 import android.provider.Settings;
 import android.text.Editable;
@@ -25,6 +20,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -37,6 +33,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
 
     private TextView status;
+    private Switch autoCheck;
     private LinearLayout appList;
 
     @Override
@@ -52,13 +49,14 @@ public class MainActivity extends Activity {
         text(root, "AyosLag", 28);
         status = text(root, "", 16);
         button(root, "I-check ulit", v -> refresh());
+        addAutoCheck(root);
 
         text(root, "Ayos sa lag", 20);
         button(root, "Linisin ang storage", v -> openStorage());
         button(root, "Battery Saver (patayin kung naka-on)",
                 v -> open(new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)));
-        button(root, "Bilis ng animation (Developer options)",
-                v -> open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
+        button(root, "⚡ Boost: bilisan ang animation (0.5x)", v -> setAnimationScale(0.5f));
+        button(root, "Ibalik ang animation sa normal (1x)", v -> setAnimationScale(1f));
         button(root, "I-update ang Android System WebView",
                 v -> openStore("com.google.android.webview"));
 
@@ -92,48 +90,84 @@ public class MainActivity extends Activity {
         refresh();
     }
 
-    /** Reads real values from the phone and lists likely causes of lag. */
+    /** Shows real values from the phone and likely causes of lag. */
     private void refresh() {
-        ActivityManager.MemoryInfo mem = new ActivityManager.MemoryInfo();
-        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mem);
-
-        StatFs disk = new StatFs(Environment.getDataDirectory().getPath());
-        long free = disk.getAvailableBytes();
-        long total = disk.getTotalBytes();
-
-        Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        float temp = battery == null ? 0
-                : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
-
-        long hours = SystemClock.elapsedRealtime() / 3_600_000L;
-
+        Health h = Health.read(this);
         StringBuilder out = new StringBuilder();
         out.append(String.format(Locale.US,
                 "RAM na libre: %.1f / %.1f GB\nStorage na libre: %.1f / %.1f GB\n"
                         + "Init ng battery: %.1f °C\nHuling restart: %d oras na\n\n",
-                gb(mem.availMem), gb(mem.totalMem), gb(free), gb(total), temp, hours));
+                gb(h.ramFree), gb(h.ramTotal), gb(h.diskFree), gb(h.diskTotal),
+                h.temp, h.hours));
 
-        int problems = 0;
-        if (free * 100 / total < 10) {
-            out.append("⚠ Halos puno ang storage. Mag-delete ng hindi kailangan.\n");
-            problems++;
+        List<String> problems = h.problems();
+        for (String problem : problems) {
+            out.append("⚠ ").append(problem).append('\n');
         }
-        if (mem.lowMemory || mem.availMem * 100 / mem.totalMem < 15) {
-            out.append("⚠ Kaunti ang libreng RAM. Isara ang hindi ginagamit na apps.\n");
-            problems++;
-        }
-        if (temp >= 40) {
-            out.append("⚠ Mainit ang phone. Tanggalin sa charger at ipahinga muna.\n");
-            problems++;
-        }
-        if (hours >= 72) {
-            out.append("⚠ Matagal nang walang restart. I-restart ang phone.\n");
-            problems++;
-        }
-        if (problems == 0) {
+        if (problems.isEmpty()) {
             out.append("✓ Walang nakitang problema sa storage, RAM at init.");
         }
         status.setText(out.toString());
+    }
+
+    private void addAutoCheck(LinearLayout root) {
+        autoCheck = new Switch(this);
+        autoCheck.setText("Auto Check: magbabala kapag may problema");
+        autoCheck.setTextColor(Color.WHITE);
+        autoCheck.setPadding(0, dp(12), 0, dp(12));
+        autoCheck.setChecked(AutoCheckJob.isEnabled(this));
+        autoCheck.setOnCheckedChangeListener((view, on) -> {
+            if (!on) {
+                AutoCheckJob.disable(this);
+                return;
+            }
+            AutoCheckJob.enable(this);
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
+            }
+        });
+        root.addView(autoCheck);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (results.length > 0 && results[0] != PackageManager.PERMISSION_GRANTED) {
+            autoCheck.setChecked(false);
+            Toast.makeText(this, "I-allow muna ang notifications para gumana ang Auto Check.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Changes how long system animations take. Needs a one-time grant through adb. */
+    private void setAnimationScale(float scale) {
+        try {
+            String[] keys = {
+                    Settings.Global.WINDOW_ANIMATION_SCALE,
+                    Settings.Global.TRANSITION_ANIMATION_SCALE,
+                    Settings.Global.ANIMATOR_DURATION_SCALE
+            };
+            for (String key : keys) {
+                Settings.Global.putFloat(getContentResolver(), key, scale);
+            }
+            Toast.makeText(this, "Animation: " + scale + "x", Toast.LENGTH_SHORT).show();
+        } catch (SecurityException e) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Kailangan ng permiso (isang beses)")
+                    .setMessage("1. I-on ang USB debugging sa Developer options\n"
+                            + "2. Ikabit ang phone sa PC na may adb\n"
+                            + "3. I-run sa PC:\n\n"
+                            + "adb shell pm grant com.ayoslag.app "
+                            + "android.permission.WRITE_SECURE_SETTINGS\n\n"
+                            + "Walang PC? Sa Developer options, gawing 0.5x nang manual "
+                            + "ang tatlong animation scale.")
+                    .setPositiveButton("Developer options", (d, w) -> open(
+                            new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)))
+                    .setNegativeButton("Isara", null)
+                    .show();
+        }
     }
 
     private void loadApps() {

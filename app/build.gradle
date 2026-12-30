@@ -10,8 +10,9 @@ android {
         applicationId 'com.ayoslag.app'
         minSdk 23
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        def build = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionCode build
+        versionName "1.0.${build}"
     }
 
     compileOptions {
