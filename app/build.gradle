@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId 'com.ayoslag.app'
-        minSdk 23
+        minSdk 24
         targetSdk 34
         def build = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
         versionCode build

@@ -20,6 +20,8 @@ Kung walang root, kailangan ng Developer options at Wireless debugging (Android 
 ## Ano ang HINDI nito kaya
 Kung walang Shizuku, hindi nito mapapatay o mababago ang ibang apps. Hindi rin nito pinapalakas ang processor.
 
+Android 7.0 pataas.
+
 ## Paano makuha ang APK
 1. I-upload ang buong folder sa isang GitHub repository (branch `main`), kasama ang `.github`.
 2. Hintaying matapos ang **Build APK** sa tab na **Actions**.
