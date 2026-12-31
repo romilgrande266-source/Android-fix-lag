@@ -10,8 +10,15 @@ Helper app sa Android para sa lag at nagka-crash na apps.
 - Boost: gabay para i-off ang animation sa Accessibility (hindi kailangan ng Developer options)
 - Pumili ng app na nagka-crash, tapos buksan ang App Info o Play Store nito
 
+## Boost gamit ang Shizuku (optional)
+- Animation 0.5x, linis ng cache ng apps, isara ang cached background apps (`app/src/main/assets/boost.sh`)
+- I-optimize ang apps, Force stop, at tingnan kung bakit nag-crash ang isang app
+
+Root level lang kung naka-root ang phone. Kung hindi, ADB (shell) level lang.
+Kung walang root, kailangan ng Developer options at Wireless debugging (Android 11+) para i-start ang Shizuku, at uulitin ang Start pagkatapos ng bawat restart.
+
 ## Ano ang HINDI nito kaya
-Hindi nito awtomatikong inaayos o pinapatay ang ibang apps. Hindi ito pinapayagan ng Android.
+Kung walang Shizuku, hindi nito mapapatay o mababago ang ibang apps. Hindi rin nito pinapalakas ang processor.
 
 ## Paano makuha ang APK
 1. I-upload ang buong folder sa isang GitHub repository (branch `main`), kasama ang `.github`.
